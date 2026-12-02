@@ -51,12 +51,19 @@ export class BookingService {
 	/**
 	 * Instant Book: validate, then save a CONFIRMED booking and its SUCCEEDED payment in one transaction.
 	 * Nothing is stored unless both succeed, so an unpaid booking never blocks dates.
+	 * With an idempotencyKey, a repeated request (double click, network retry) returns the first booking.
 	 */
 	public async bookAndPay(
 		memberId: ObjectId,
 		input: BookAndPayInput,
 	): Promise<BookingDto> {
-		const { propertyId, checkIn, checkOut, guestsCount, paymentMethod } = input;
+		const { propertyId, checkIn, checkOut, guestsCount, paymentMethod, idempotencyKey } =
+			input;
+		const guestId = (memberId as unknown as Types.ObjectId).toString();
+
+		// 0. same request again: answer with the booking it already made
+		const earlier = await this.findByIdempotencyKey(guestId, idempotencyKey);
+		if (earlier) return earlier;
 
 		// 1. dates
 		const start = moment(checkIn, 'YYYY-MM-DD', true);
@@ -76,7 +83,6 @@ export class BookingService {
 			.lean()
 			.exec();
 		if (!property) throw new BadRequestException(Message.NO_DATA_FOUND);
-		const guestId = (memberId as unknown as Types.ObjectId).toString();
 		const hostId = (property.memberId as unknown as Types.ObjectId).toString();
 		const propertyIdStr = (property._id as unknown as Types.ObjectId).toString();
 		if (hostId === guestId) throw new BadRequestException(Message.NOT_ALLOWED_REQUEST);
@@ -92,7 +98,12 @@ export class BookingService {
 			})
 			.andWhere('b.checkIn < :checkOut AND b.checkOut > :checkIn', { checkIn, checkOut })
 			.getExists();
-		if (hasConflict) throw new BadRequestException('Dates are not available');
+		if (hasConflict) {
+			// the conflict may be this same request, finished a moment ago
+			const same = await this.findByIdempotencyKey(guestId, idempotencyKey);
+			if (same) return same;
+			throw new BadRequestException('Dates are not available');
+		}
 
 		// 4. booking + payment together (amount always from the server, never from the client)
 		const totalPrice = nights * property.pricePerNight;
@@ -108,6 +119,7 @@ export class BookingService {
 						guestsCount,
 						totalPrice,
 						status: BookingStatus.CONFIRMED,
+						idempotencyKey: idempotencyKey ?? null,
 					}),
 				);
 				await manager.save(
@@ -122,9 +134,14 @@ export class BookingService {
 				return booking;
 			});
 		} catch (err) {
-			// excl_booking_overlap: another guest booked the same dates a moment earlier.
-			if ((err as { code?: string })?.code === '23P01')
-				throw new BadRequestException('Dates are not available');
+			const code = (err as { code?: string })?.code;
+			// 23P01 excl_booking_overlap: someone booked the same dates a moment earlier.
+			// 23505 uq_booking_idempotency: the same request is already saved.
+			if (code === '23P01' || code === '23505') {
+				const same = await this.findByIdempotencyKey(guestId, idempotencyKey);
+				if (same) return same;
+			}
+			if (code === '23P01') throw new BadRequestException('Dates are not available');
 			throw err;
 		}
 
@@ -377,6 +394,22 @@ export class BookingService {
 			.lean()
 			.exec();
 		return properties.map((p) => (p._id as unknown as Types.ObjectId).toString());
+	}
+
+	/** The booking this member already made with this key, as bookAndPay returns it; null without a key. */
+	private async findByIdempotencyKey(
+		memberId: string,
+		idempotencyKey?: string,
+	): Promise<BookingDto | null> {
+		if (!idempotencyKey) return null;
+		const booking = await this.bookingRepository.findOne({
+			where: { memberId, idempotencyKey },
+		});
+		if (!booking) return null;
+		const payment = await this.dataSource
+			.getRepository(Payment)
+			.findOne({ where: { bookingId: booking.id }, order: { createdAt: 'DESC' } });
+		return { ...booking, paymentStatus: payment?.status };
 	}
 
 	/** BOOKING notification for the other side; desc shows stay + dates (plain YYYY-MM-DD). */
