@@ -1,5 +1,13 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsInt, IsNotEmpty, IsOptional, Matches, MaxLength, Min } from 'class-validator';
+import {
+	IsInt,
+	IsNotEmpty,
+	IsOptional,
+	IsUUID,
+	Matches,
+	MaxLength,
+	Min,
+} from 'class-validator';
 import { BookingStatus } from '../../enums/booking.enum';
 
 @InputType()
@@ -29,6 +37,12 @@ export class BookAndPayInput extends BookingInput {
 	@MaxLength(50)
 	@Field(() => String)
 	paymentMethod: string; // e.g. CARD
+
+	// Same key on a retry or double click returns the first booking instead of a new one
+	@IsOptional()
+	@IsUUID()
+	@Field(() => String, { nullable: true })
+	idempotencyKey?: string;
 }
 
 @InputType()

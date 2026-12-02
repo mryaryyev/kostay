@@ -11,6 +11,7 @@ import { BookingStatus } from '../../../libs/enums/booking.enum';
 
 @Entity('bookings')
 @Index('idx_availability', ['propertyId', 'checkIn', 'checkOut'])
+@Index('uq_booking_idempotency', ['memberId', 'idempotencyKey'], { unique: true })
 @Check('chk_booking_dates', '"check_out" > "check_in"')
 @Check('chk_booking_guests', '"guests_count" > 0')
 export class Booking {
@@ -48,6 +49,10 @@ export class Booking {
 
 	@Column({ type: 'enum', enum: BookingStatus, default: BookingStatus.PENDING })
 	status: BookingStatus;
+
+	// Sent by the checkout page once per attempt; a repeat with the same key returns this booking
+	@Column({ name: 'idempotency_key', type: 'uuid', nullable: true })
+	idempotencyKey: string | null;
 
 	@CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
 	createdAt: Date;
