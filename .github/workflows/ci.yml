@@ -8,6 +8,20 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # throwaway database for the booking tests; it only lives for this job
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: kostay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,3 +34,6 @@ jobs:
       - run: npm run build
       - run: npm run build:batch
       - run: npm test
+      - run: npm run test:db
+        env:
+          TEST_POSTGRES_URL: postgres://postgres:test@localhost:5432/kostay_test
