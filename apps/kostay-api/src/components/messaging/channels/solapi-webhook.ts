@@ -18,20 +18,24 @@ const RECEIVED = '4000';
  * X-Solapi-Signature: "t=<unix seconds>,v1=<hex>", where
  * v1 = HMAC-SHA256(key = sha1(secret) as hex, "<t>.<raw body>"). The raw body is used, not the
  * parsed JSON, because re-serialising may change spacing and break the signature.
+ * Returns why the request is refused, or null when it is valid. The reason never contains a value.
  */
-export function verifySolapiSignature(
+export function solapiSignatureError(
 	rawBody: Buffer | undefined,
 	header: string | undefined,
 	secret: string,
 	nowSeconds = Math.floor(Date.now() / 1000),
-): boolean {
-	if (!rawBody || !header || !secret) return false;
+): string | null {
+	if (!secret) return 'no webhook secret configured';
+	if (!rawBody) return 'no raw body';
+	if (!header) return 'no signature header';
 	const parts = Object.fromEntries(
 		header.split(',').map((part) => part.trim().split('=', 2) as [string, string]),
 	);
 	const timestamp = Number(parts.t);
-	if (!Number.isInteger(timestamp) || !parts.v1) return false;
-	if (Math.abs(nowSeconds - timestamp) > MAX_SKEW_SECONDS) return false;
+	if (!Number.isInteger(timestamp) || !parts.v1) return 'malformed signature header';
+	if (Math.abs(nowSeconds - timestamp) > MAX_SKEW_SECONDS)
+		return 'signature too old or too new';
 
 	const key = createHash('sha1').update(secret).digest('hex');
 	const expected = createHmac('sha256', key)
@@ -40,7 +44,8 @@ export function verifySolapiSignature(
 		.digest();
 	const given = Buffer.from(parts.v1, 'hex');
 	// constant-time compare, so the signature cannot be guessed byte by byte
-	return given.length === expected.length && timingSafeEqual(given, expected);
+	const valid = given.length === expected.length && timingSafeEqual(given, expected);
+	return valid ? null : 'signature does not match';
 }
 
 interface SolapiReport {
@@ -50,11 +55,15 @@ interface SolapiReport {
 	dateReceived?: unknown;
 }
 
-/** The webhook body is an array of reports; anything not final or not understood is skipped. */
+/**
+ * Solapi sends the reports as { data: [...] }; a bare array is accepted too.
+ * Anything not final or not understood is skipped.
+ */
 export function parseSolapiReports(body: unknown): DeliveryReport[] {
-	if (!Array.isArray(body)) return [];
+	const items = Array.isArray(body) ? body : (body as { data?: unknown } | null)?.data;
+	if (!Array.isArray(items)) return [];
 	const reports: DeliveryReport[] = [];
-	for (const item of body as SolapiReport[]) {
+	for (const item of items as SolapiReport[]) {
 		if (typeof item?.messageId !== 'string' || typeof item.statusCode !== 'string')
 			continue;
 		if (IN_PROGRESS.has(item.statusCode)) continue;

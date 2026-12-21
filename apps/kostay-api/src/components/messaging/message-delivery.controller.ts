@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
-import { parseSolapiReports, verifySolapiSignature } from './channels/solapi-webhook';
+import { parseSolapiReports, solapiSignatureError } from './channels/solapi-webhook';
 import { MESSAGING_CONFIG, MessagingConfig } from './messaging.config';
 import { MessagingService } from './messaging.service';
 
@@ -36,9 +36,16 @@ export class MessageDeliveryController {
 		@Headers('x-solapi-signature') signature: string | undefined,
 		@Body() body: unknown,
 	): Promise<void> {
-		const secret = this.config.webhookSecret;
-		if (!secret || !verifySolapiSignature(req.rawBody, signature, secret))
+		const refused = solapiSignatureError(
+			req.rawBody,
+			signature,
+			this.config.webhookSecret ?? '',
+		);
+		if (refused) {
+			// the reason only, never a header or secret value
+			this.logger.warn(`delivery report refused: ${refused}`);
 			throw new UnauthorizedException();
+		}
 
 		const changed = await this.messagingService.applyDeliveryReports(
 			parseSolapiReports(body),
