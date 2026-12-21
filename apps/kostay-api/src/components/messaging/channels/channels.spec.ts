@@ -140,7 +140,11 @@ describe('messagingConfig', () => {
 	const env = (vars: Record<string, string>) => (key: string) => vars[key];
 
 	it('defaults to the fake provider with 알림톡 off', () => {
-		expect(messagingConfig(env({}))).toEqual({ solapi: null, alimtalk: null });
+		expect(messagingConfig(env({}))).toEqual({
+			solapi: null,
+			alimtalk: null,
+			webhookSecret: null,
+		});
 	});
 
 	it('refuses solapi without its keys', () => {
