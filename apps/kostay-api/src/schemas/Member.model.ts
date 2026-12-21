@@ -55,6 +55,17 @@ const MemberSchema = new Schema(
 			type: String,
 		},
 
+		// booking texts (SMS / 알림톡) only with the member's consent; off until they turn it on
+		memberSmsConsent: {
+			type: Boolean,
+			default: false,
+		},
+
+		// when the consent was last turned on or off
+		memberSmsConsentAt: {
+			type: Date,
+		},
+
 		memberProperties: {
 			type: Number,
 			default: 0,

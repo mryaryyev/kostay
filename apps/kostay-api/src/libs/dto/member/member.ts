@@ -38,6 +38,13 @@ export class Member {
 	@Field(() => String, { nullable: true })
 	memberDesc?: string;
 
+	// nullable: members created before this field have no value (read as off)
+	@Field(() => Boolean, { nullable: true })
+	memberSmsConsent?: boolean;
+
+	@Field(() => Date, { nullable: true })
+	memberSmsConsentAt?: Date;
+
 	@Field(() => Int)
 	memberProperties: number;
 

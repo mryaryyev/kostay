@@ -37,6 +37,7 @@ const PROFILE_FIELDS = [
 	'memberImage',
 	'memberAddress',
 	'memberDesc',
+	'memberSmsConsent',
 ] as const;
 
 @Injectable()
@@ -101,6 +102,8 @@ export class MemberService {
 		const update: T = {};
 		for (const key of PROFILE_FIELDS)
 			if (input[key] !== undefined) update[key] = input[key];
+		// keep when consent was given or taken back (personal data: we must be able to show it)
+		if (input.memberSmsConsent !== undefined) update.memberSmsConsentAt = new Date();
 		if (input.memberPassword)
 			update.memberPassword = await this.authService.hashPassword(input.memberPassword);
 
