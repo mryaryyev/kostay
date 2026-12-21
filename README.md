@@ -93,6 +93,20 @@ Times are Asia/Seoul.
 | 01:00:20 | Rank stays: likes × 2 + views |
 | 01:00:40 | Rank hosts: stays × 5 + articles × 3 + likes × 2 + views |
 | 11:05 | Mark confirmed bookings as completed once their check-out day has come (check-out is 11:00) |
+| Every minute | Try failed booking texts again, 1, 5 and 15 minutes after the last attempt |
+
+## Booking texts
+
+- When a booking is confirmed or cancelled, the guest and the host get a text, but only members
+  who turned booking texts on. A failed send never undoes the booking.
+- `MESSAGING_PROVIDER=fake` (the default) only logs the text; `solapi` sends it through Solapi.
+  With `solapi` and a missing key the app refuses to start.
+- KakaoTalk 알림톡 is built but off until the channel and its templates are approved; when it is
+  on, a failed 알림톡 falls back to SMS.
+- Every send is a row in `message_deliveries` (PostgreSQL). Solapi reports the carrier result to
+  `POST /messaging/solapi/report`; the request is checked against an HMAC signature, then the row
+  becomes `DELIVERED` or `FAILED`.
+- Admins see the history, retries and failures on the Messages page.
 
 ## Also in the API
 
