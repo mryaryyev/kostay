@@ -3,6 +3,7 @@ import { BatchService } from './batch.service';
 import { Cron, Timeout } from '@nestjs/schedule';
 import {
 	BATCH_COMPLETE_BOOKINGS,
+	BATCH_RETRY_MESSAGES,
 	BATCH_ROLLBACK,
 	BATCH_TOP_HOSTS,
 	BATCH_TOP_PROPERTIES,
@@ -60,6 +61,19 @@ export class BatchController {
 			this.logger.debug('EXECUTED!');
 			const completed = await this.batchService.batchCompleteBookings();
 			this.logger.debug(`${completed} booking(s) completed`);
+		} catch (err) {
+			this.logger.error(err);
+		}
+	}
+
+	// Every minute: text messages whose wait is over (1, 5, then 15 minutes) get another try.
+	@Cron('00 * * * * *', { name: BATCH_RETRY_MESSAGES })
+	public async batchRetryMessages() {
+		try {
+			this.logger['context'] = BATCH_RETRY_MESSAGES;
+			const tried = await this.batchService.batchRetryMessages();
+			// quiet when there is nothing to do: this runs 1,440 times a day
+			if (tried) this.logger.debug(`${tried} message(s) tried again`);
 		} catch (err) {
 			this.logger.error(err);
 		}

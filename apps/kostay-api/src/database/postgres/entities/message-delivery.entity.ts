@@ -20,6 +20,8 @@ import {
 // one message per event, booking and recipient: a repeated call never sends twice
 @Index('uq_message_delivery', ['event', 'refId', 'recipientId'], { unique: true })
 @Index('idx_message_delivery_status', ['status', 'createdAt'])
+// delivery reports find their row by the provider's message id
+@Index('idx_message_delivery_provider_id', ['providerMessageId'])
 export class MessageDelivery {
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
@@ -42,6 +44,10 @@ export class MessageDelivery {
 	@Column({ name: 'phone_masked', type: 'varchar', length: 20 })
 	phoneMasked: string;
 
+	// the values filled into the text (stay name, dates), so a retry can render it again; no phone here
+	@Column({ type: 'jsonb', nullable: true })
+	variables: Record<string, string> | null;
+
 	// the channel that delivered it (or was tried last)
 	@Column({ type: 'enum', enum: MessageChannelName, nullable: true })
 	channel: MessageChannelName | null;
@@ -60,6 +66,10 @@ export class MessageDelivery {
 	@Column({ type: 'boolean', default: true })
 	retryable: boolean;
 
+	// when the batch server may try again; null when it will not
+	@Column({ name: 'next_attempt_at', type: 'timestamptz', nullable: true })
+	nextAttemptAt: Date | null;
+
 	@Column({ name: 'provider_message_id', type: 'varchar', length: 64, nullable: true })
 	providerMessageId: string | null;
 
@@ -68,6 +78,10 @@ export class MessageDelivery {
 
 	@Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
 	sentAt: Date | null;
+
+	// when the phone received it, from the provider's delivery report
+	@Column({ name: 'delivered_at', type: 'timestamptz', nullable: true })
+	deliveredAt: Date | null;
 
 	@CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
 	createdAt: Date;

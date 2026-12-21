@@ -13,6 +13,7 @@ import { NoticeModule } from './notice/notice.module';
 import { InquiryModule } from './inquiry/inquiry.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { MessageDeliveryModule } from './messaging/message-delivery.module';
 
 @Module({
 	imports: [
@@ -30,6 +31,7 @@ import { AssistantModule } from './assistant/assistant.module';
 		InquiryModule,
 		DashboardModule,
 		AssistantModule,
+		MessageDeliveryModule,
 	],
 })
 export class ComponentsModule {}

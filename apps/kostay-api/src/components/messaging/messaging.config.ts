@@ -6,7 +6,12 @@ export interface MessagingConfig {
 	solapi: SolapiConfig | null;
 	/** null: 알림톡 is off and every message goes by SMS. */
 	alimtalk: AlimtalkConfig | null;
+	/** null: delivery reports are refused (they cannot be verified without it). */
+	webhookSecret: string | null;
 }
+
+/** Injection token for the MessagingConfig built at startup. */
+export const MESSAGING_CONFIG = Symbol('MESSAGING_CONFIG');
 
 /** Template keys, as built by templateKey(); each has its own approved 알림톡 template id. */
 export const ALIMTALK_TEMPLATE_KEYS = [
@@ -53,5 +58,5 @@ export function messagingConfig(get: Get): MessagingConfig {
 		alimtalk = { pfId, templates };
 	}
 
-	return { solapi, alimtalk };
+	return { solapi, alimtalk, webhookSecret: get('SOLAPI_WEBHOOK_SECRET') || null };
 }

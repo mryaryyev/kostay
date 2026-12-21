@@ -9,6 +9,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import PropertySchema from '../../kostay-api/src/schemas/Property.model';
 import MemberSchema from '../../kostay-api/src/schemas/Member.model';
 import { Booking } from '../../kostay-api/src/database/postgres/entities/booking.entity';
+import { MessagingModule } from '../../kostay-api/src/components/messaging/messaging.module';
 
 @Module({
 	imports: [
@@ -18,6 +19,7 @@ import { Booking } from '../../kostay-api/src/database/postgres/entities/booking
 		MongooseModule.forFeature([{ name: 'Property', schema: PropertySchema }]),
 		MongooseModule.forFeature([{ name: 'Member', schema: MemberSchema }]),
 		TypeOrmModule.forFeature([Booking]),
+		MessagingModule,
 	],
 	controllers: [BatchController],
 	providers: [BatchService],

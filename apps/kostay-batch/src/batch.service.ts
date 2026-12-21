@@ -10,6 +10,7 @@ import { Property } from '../../kostay-api/src/libs/dto/property/property';
 import { Member } from '../../kostay-api/src/libs/dto/member/member';
 import { PropertyStatus } from '../../kostay-api/src/libs/enums/property.enum';
 import { MemberStatus, MemberType } from '../../kostay-api/src/libs/enums/member.enum';
+import { MessagingService } from '../../kostay-api/src/components/messaging/messaging.service';
 
 @Injectable()
 export class BatchService {
@@ -17,6 +18,7 @@ export class BatchService {
 		@InjectModel('Property') private readonly propertyModel: Model<Property>,
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
 		@InjectRepository(Booking) private readonly bookingRepository: Repository<Booking>,
+		private readonly messagingService: MessagingService,
 	) {}
 
 	public async batchRollback(): Promise<void> {
@@ -82,6 +84,11 @@ export class BatchService {
 			{ status: BookingStatus.COMPLETED },
 		);
 		return result.affected ?? 0;
+	}
+
+	/** Failed and stuck text messages: the same channels and rules as the api, via MessagingModule. */
+	public async batchRetryMessages(): Promise<number> {
+		return await this.messagingService.retryFailed();
 	}
 
 	public getHello(): string {

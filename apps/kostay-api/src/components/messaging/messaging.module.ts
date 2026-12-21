@@ -15,10 +15,8 @@ import {
 } from './channels/message-channel';
 import { SmsChannel } from './channels/sms.channel';
 import { SolapiClient } from './channels/solapi.client';
-import { MessagingConfig, messagingConfig } from './messaging.config';
+import { MESSAGING_CONFIG, MessagingConfig, messagingConfig } from './messaging.config';
 import { MessagingService } from './messaging.service';
-
-const MESSAGING_CONFIG = Symbol('MESSAGING_CONFIG');
 
 /**
  * Text messages (SMS / 알림톡). Which channel is real is decided here once, from the
@@ -67,6 +65,6 @@ const MESSAGING_CONFIG = Symbol('MESSAGING_CONFIG');
 		},
 		MessagingService,
 	],
-	exports: [MessagingService],
+	exports: [MessagingService, MESSAGING_CONFIG],
 })
 export class MessagingModule {}
