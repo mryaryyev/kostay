@@ -91,6 +91,20 @@ describe('BookingService.bookAndPay', () => {
 		expect(notificationService.createNotification).toHaveBeenCalledTimes(1);
 	});
 
+	it('tries once more when PostgreSQL stops the insert as a deadlock', async () => {
+		const { service, dataSource } = setup();
+		const run = dataSource.transaction.getMockImplementation()!;
+		dataSource.transaction.mockImplementationOnce(() =>
+			Promise.reject(Object.assign(new Error('deadlock detected'), { code: '40P01' })),
+		);
+		dataSource.transaction.mockImplementationOnce(run);
+
+		const result = await book(service, input());
+
+		expect(dataSource.transaction).toHaveBeenCalledTimes(2);
+		expect(result.status).toBe(BookingStatus.CONFIRMED);
+	});
+
 	it('texts guest and host after the booking is saved', async () => {
 		const { service, messagingService } = setup();
 

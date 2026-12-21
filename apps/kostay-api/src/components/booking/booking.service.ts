@@ -40,6 +40,9 @@ import { NotificationGroup, NotificationType } from '../../libs/enums/notificati
 import { MessageEvent, MessageRecipientRole } from '../../libs/enums/messaging.enum';
 import { MessagingService } from '../messaging/messaging.service';
 
+// tries for one booking transaction when PostgreSQL reports a deadlock
+const DEADLOCK_ATTEMPTS = 3;
+
 @Injectable()
 export class BookingService {
 	constructor(
@@ -112,30 +115,32 @@ export class BookingService {
 		const totalPrice = nights * property.pricePerNight;
 		let saved: Booking;
 		try {
-			saved = await this.dataSource.transaction(async (manager) => {
-				const booking = await manager.save(
-					manager.create(Booking, {
-						propertyId: propertyIdStr,
-						memberId: guestId,
-						checkIn,
-						checkOut,
-						guestsCount,
-						totalPrice,
-						status: BookingStatus.CONFIRMED,
-						idempotencyKey: idempotencyKey ?? null,
-					}),
-				);
-				await manager.save(
-					manager.create(Payment, {
-						bookingId: booking.id,
-						amount: totalPrice,
-						paymentMethod,
-						status: PaymentStatus.SUCCEEDED, // simulated: no real payment gateway yet
-						paidAt: new Date(),
-					}),
-				);
-				return booking;
-			});
+			saved = await this.retryOnDeadlock(() =>
+				this.dataSource.transaction(async (manager) => {
+					const booking = await manager.save(
+						manager.create(Booking, {
+							propertyId: propertyIdStr,
+							memberId: guestId,
+							checkIn,
+							checkOut,
+							guestsCount,
+							totalPrice,
+							status: BookingStatus.CONFIRMED,
+							idempotencyKey: idempotencyKey ?? null,
+						}),
+					);
+					await manager.save(
+						manager.create(Payment, {
+							bookingId: booking.id,
+							amount: totalPrice,
+							paymentMethod,
+							status: PaymentStatus.SUCCEEDED, // simulated: no real payment gateway yet
+							paidAt: new Date(),
+						}),
+					);
+					return booking;
+				}),
+			);
 		} catch (err) {
 			const code = (err as { code?: string })?.code;
 			// 23P01 excl_booking_overlap: someone booked the same dates a moment earlier.
@@ -418,6 +423,25 @@ export class BookingService {
 			.lean()
 			.exec();
 		return properties.map((p) => (p._id as unknown as Types.ObjectId).toString());
+	}
+
+	/**
+	 * 40P01: inserts for the same dates waited on each other (excl_booking_overlap, the
+	 * idempotency key) and PostgreSQL stopped one of them. Trying again settles it: the next try
+	 * saves, or meets 23P01 / 23505 like any later request. A short random wait keeps the stopped
+	 * requests from colliding again. Not answered as "not available" straight away, because the
+	 * other transaction may have failed too.
+	 */
+	private async retryOnDeadlock<T>(work: () => Promise<T>): Promise<T> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await work();
+			} catch (err) {
+				const deadlock = (err as { code?: string })?.code === '40P01';
+				if (!deadlock || attempt >= DEADLOCK_ATTEMPTS) throw err;
+				await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 40));
+			}
+		}
 	}
 
 	/** The booking this member already made with this key, as bookAndPay returns it; null without a key. */
