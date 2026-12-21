@@ -37,6 +37,8 @@ import { Payment } from '../../database/postgres/entities/payment.entity';
 import { PaymentStatus } from '../../libs/enums/payment.enum';
 import { NotificationService } from '../notification/notification.service';
 import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
+import { MessageEvent, MessageRecipientRole } from '../../libs/enums/messaging.enum';
+import { MessagingService } from '../messaging/messaging.service';
 
 @Injectable()
 export class BookingService {
@@ -46,6 +48,7 @@ export class BookingService {
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
 		private readonly dataSource: DataSource,
 		private readonly notificationService: NotificationService,
+		private readonly messagingService: MessagingService,
 	) {}
 
 	/**
@@ -151,6 +154,13 @@ export class BookingService {
 			hostId,
 			'booked your stay',
 			property.propertyTitle,
+		);
+		this.textBooking(
+			MessageEvent.BOOKING_CONFIRMED,
+			saved,
+			property.propertyTitle,
+			guestId,
+			hostId,
 		);
 		return { ...saved, paymentStatus: PaymentStatus.SUCCEEDED };
 	}
@@ -272,6 +282,13 @@ export class BookingService {
 				'cancelled their booking',
 				property.propertyTitle,
 			);
+			this.textBooking(
+				MessageEvent.BOOKING_CANCELLED,
+				cancelled,
+				property.propertyTitle,
+				guestId,
+				(property.memberId as unknown as Types.ObjectId).toString(),
+			);
 		}
 		return cancelled;
 	}
@@ -360,6 +377,13 @@ export class BookingService {
 				'cancelled a booking of your stay',
 				propertyTitle,
 			);
+			this.textBooking(
+				MessageEvent.BOOKING_CANCELLED,
+				cancelled,
+				propertyTitle,
+				cancelled.memberId,
+				(property.memberId as unknown as Types.ObjectId).toString(),
+			);
 		}
 		return cancelled;
 	}
@@ -413,6 +437,27 @@ export class BookingService {
 	}
 
 	/** BOOKING notification for the other side; desc shows stay + dates (plain YYYY-MM-DD). */
+	/**
+	 * Text guest and host (SMS / 알림톡) after the commit. Not awaited: the provider call must not
+	 * slow down or fail the booking; MessagingService never throws and logs every try.
+	 */
+	private textBooking(
+		event: MessageEvent,
+		booking: Booking,
+		propertyTitle: string,
+		guestId: string,
+		hostId: string,
+	): void {
+		void this.messagingService
+			.sendBookingMessages(event, booking, propertyTitle, [
+				{ memberId: guestId, role: MessageRecipientRole.GUEST },
+				{ memberId: hostId, role: MessageRecipientRole.HOST },
+			])
+			.catch((err) =>
+				console.log('Error, textBooking:', err instanceof Error ? err.message : err),
+			);
+	}
+
 	private async notifyBooking(
 		booking: Booking,
 		authorId: string,

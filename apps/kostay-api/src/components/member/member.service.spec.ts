@@ -64,4 +64,18 @@ describe('member role', () => {
 			memberPassword: 'HASH',
 		});
 	});
+
+	it('records when SMS consent is turned on or off', async () => {
+		const { service, update } = setup();
+		await service.updateMember('id' as never, { memberSmsConsent: true });
+		const saved = update.mock.calls[0][1] as Record<string, unknown>;
+		expect(saved.memberSmsConsent).toBe(true);
+		expect(saved.memberSmsConsentAt).toBeInstanceOf(Date);
+	});
+
+	it('leaves the consent time alone when consent is not in the update', async () => {
+		const { service, update } = setup();
+		await service.updateMember('id' as never, { memberDesc: 'hi' });
+		expect(update.mock.calls[0][1]).not.toHaveProperty('memberSmsConsentAt');
+	});
 });

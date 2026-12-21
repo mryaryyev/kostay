@@ -9,6 +9,7 @@ import PropertySchema from '../../schemas/Property.model';
 import MemberSchema from '../../schemas/Member.model';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationModule } from '../notification/notification.module';
+import { MessagingModule } from '../messaging/messaging.module';
 
 @Module({
 	imports: [
@@ -19,6 +20,7 @@ import { NotificationModule } from '../notification/notification.module';
 		]),
 		AuthModule,
 		NotificationModule,
+		MessagingModule,
 	],
 	exports: [TypeOrmModule],
 	providers: [BookingService, BookingResolver],

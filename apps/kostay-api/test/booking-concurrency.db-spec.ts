@@ -55,6 +55,7 @@ describe('bookAndPay against PostgreSQL', () => {
 			{} as never,
 			dataSource,
 			{ createNotification: () => Promise.resolve() } as never,
+			{ sendBookingMessages: () => Promise.resolve() } as never,
 		);
 	});
 
