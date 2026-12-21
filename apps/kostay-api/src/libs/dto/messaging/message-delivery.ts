@@ -43,6 +43,10 @@ export class MessageDeliveryDto {
 	@Field(() => Boolean)
 	retryable: boolean;
 
+	// when the batch server tries again; null when it will not
+	@Field(() => Date, { nullable: true })
+	nextAttemptAt: Date | null;
+
 	@Field(() => String, { nullable: true })
 	lastError: string | null;
 
