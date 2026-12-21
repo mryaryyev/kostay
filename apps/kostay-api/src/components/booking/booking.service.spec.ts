@@ -5,6 +5,7 @@ import moment from 'moment';
 import { Types } from 'mongoose';
 import { BookingStatus } from '../../libs/enums/booking.enum';
 import { PaymentStatus } from '../../libs/enums/payment.enum';
+import { MessageEvent, MessageRecipientRole } from '../../libs/enums/messaging.enum';
 import { BookingService } from './booking.service';
 
 const GUEST = new Types.ObjectId().toString();
@@ -60,6 +61,7 @@ function setup(
 		transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)),
 	};
 	const notificationService = { createNotification: jest.fn(() => Promise.resolve()) };
+	const messagingService = { sendBookingMessages: jest.fn(() => Promise.resolve()) };
 
 	const service = new BookingService(
 		bookingRepository as never,
@@ -67,8 +69,9 @@ function setup(
 		{} as never,
 		dataSource as never,
 		notificationService as never,
+		messagingService as never,
 	);
-	return { service, saved, dataSource, notificationService };
+	return { service, saved, dataSource, notificationService, messagingService };
 }
 
 const book = (service: BookingService, data: object, member = GUEST) =>
@@ -86,6 +89,33 @@ describe('BookingService.bookAndPay', () => {
 		expect(saved).toHaveLength(2);
 		expect(saved[1]).toMatchObject({ bookingId: 'row-1', amount: 300000 });
 		expect(notificationService.createNotification).toHaveBeenCalledTimes(1);
+	});
+
+	it('texts guest and host after the booking is saved', async () => {
+		const { service, messagingService } = setup();
+
+		await book(service, input());
+
+		expect(messagingService.sendBookingMessages).toHaveBeenCalledWith(
+			MessageEvent.BOOKING_CONFIRMED,
+			expect.objectContaining({ id: 'row-1' }),
+			'Hanok stay',
+			[
+				{ memberId: GUEST, role: MessageRecipientRole.GUEST },
+				{ memberId: HOST, role: MessageRecipientRole.HOST },
+			],
+		);
+	});
+
+	it('still returns the booking when sending the text fails', async () => {
+		const { service, messagingService } = setup();
+		messagingService.sendBookingMessages.mockImplementation(() =>
+			Promise.reject(new Error('provider down')),
+		);
+
+		const result = await book(service, input());
+
+		expect(result.status).toBe(BookingStatus.CONFIRMED);
 	});
 
 	it('rejects a check-in in the past', async () => {
@@ -138,9 +168,12 @@ describe('BookingService.bookAndPay', () => {
 
 	it('turns the overlap constraint error (23P01) into "Dates are not available"', async () => {
 		const overlap = Object.assign(new Error('conflicting key value'), { code: '23P01' });
-		const { service, notificationService } = setup({ saveError: overlap });
+		const { service, notificationService, messagingService } = setup({
+			saveError: overlap,
+		});
 		await expect(book(service, input())).rejects.toThrow('Dates are not available');
 		expect(notificationService.createNotification).not.toHaveBeenCalled();
+		expect(messagingService.sendBookingMessages).not.toHaveBeenCalled();
 	});
 
 	it('passes other database errors through unchanged', async () => {
