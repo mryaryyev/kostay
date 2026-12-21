@@ -27,7 +27,9 @@
 		"migration:run": "npm run typeorm -- migration:run",
 		"migration:revert": "npm run typeorm -- migration:revert",
 		"migration:run:prod": "NODE_ENV=production npm run typeorm -- migration:run",
-		"migration:revert:prod": "NODE_ENV=production npm run typeorm -- migration:revert"
+		"migration:revert:prod": "NODE_ENV=production npm run typeorm -- migration:revert",
+		"build:migrations": "tsc -p tsconfig.migrations.json",
+		"migration:run:image": "typeorm migration:run -d dist/migrations/database/postgres/data-source.js"
 	},
 	"dependencies": {
 		"@apollo/server": "^4.9.5",

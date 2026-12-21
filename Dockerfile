@@ -10,6 +10,8 @@ RUN npm ci
 
 COPY . .
 RUN npm run build && npm run build:batch
+# Migrations as plain JavaScript (the apps are bundled by webpack and do not include them)
+RUN npm run build:migrations
 
 # Keep only the packages needed at runtime
 RUN npm prune --omit=dev

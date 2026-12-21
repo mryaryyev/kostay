@@ -1,0 +1,12 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"rootDir": "./apps/kostay-api/src",
+		"outDir": "./dist/migrations",
+		"incremental": false,
+		"declaration": false,
+		"sourceMap": false
+	},
+	"files": ["apps/kostay-api/src/database/postgres/data-source.ts"],
+	"include": ["apps/kostay-api/src/database/postgres/migrations/*.ts"]
+}

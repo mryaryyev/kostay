@@ -137,8 +137,13 @@ Compose starts the API, the batch app and Redis; uploaded images live in a folde
 they survive new deploys. On the server:
 
 ```bash
-./deploy.sh        # pull main, build the new image, swap the containers
+./deploy.sh        # pull main, build the new image, run migrations, swap the containers
 ```
+
+The apps are bundled by webpack, so the image also carries the PostgreSQL migrations compiled to
+plain JavaScript (`npm run build:migrations`). `deploy.sh` runs them from the new image in a one-off
+container before the swap; if a migration fails, the script stops and the old containers keep
+serving. Before a migration that drops or rewrites data, take a backup first.
 
 ## Project structure
 
